@@ -71,8 +71,16 @@ test('the "any text" setting shows the bar outside the chat', async () => {
   assert.equal(page.barVisible(), false, 'inputs stay excluded')
 })
 
-test('with no chat surface on the page, the bar falls back to any selection', async () => {
+test('with no chat surface on the page, the bar fails closed unless "any text" is enabled', async () => {
   page = setup('<div id="msg"><p id="p1">A reply in an app version that renamed its markup.</p></div>')
+
+  await page.highlight(page.byId('p1'))
+  assert.equal(page.barVisible(), false)
+
+  await page.dispose()
+  page = setup('<div id="msg"><p id="p1">A reply in an app version that renamed its markup.</p></div>', {
+    storage: { prefs: { everywhere: true } }
+  })
 
   await page.highlight(page.byId('p1'))
   assert.equal(page.barVisible(), true)
@@ -781,7 +789,7 @@ test('Fact-check: Send gets the focus, and it sends the quote with the request',
 
   // The next reply comes from Reply, so the focus is not on Send.
   await page.act(() => mod.addReply('new', P2))
-  assert.equal(view.querySelector('.hab-strip-hint').textContent, 'Sent with your next message.')
+  assert.equal(view.querySelector('.hab-strip-hint').textContent, 'Press Enter to send, or type to add context.')
 })
 
 test('Fact-check: two points stack as two replies', async () => {

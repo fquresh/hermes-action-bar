@@ -84,7 +84,7 @@ You can edit a comment or remove a reply in the strip above the composer.
 
 ![Two reply cards above the composer, with a typed message](docs/media/reply-cards.jpg)
 
-The **Send** button on the strip sends the replies when the composer is empty.
+Press Enter in an empty composer (when the agent is idle), or click the **Send** button on the strip, to send the replies without typing a message.
 Replies belong to the chat where you made them.
 
 ### Fact-check
@@ -156,7 +156,7 @@ The commands are also in the command palette.
 **From Git:** in Hermes Desktop, open **Capabilities > Plugins > Install from Git** and paste the URL of this repository.
 
 **By hand:** copy `desktop/plugin.js` to `~/.hermes/desktop-plugins/hermes-action-bar/plugin.js`.
-On Windows the folder is `%USERPROFILE%\.hermes\desktop-plugins\hermes-action-bar\`.
+On native Windows the folder is `%LOCALAPPDATA%\hermes\desktop-plugins\hermes-action-bar\` (or `~/.hermes/desktop-plugins/hermes-action-bar/` in WSL).
 Then run **Reload desktop plugins** from the command palette.
 
 Action Bar needs Hermes 0.22.5 or later.
@@ -175,12 +175,12 @@ It has no Python half, no tools and no hooks.
 
 The plugin does not select, restyle or rewrite app markup.
 It reads one documented attribute, `data-chat-surface`, to know that a selection is in a chat.
-If that attribute is not on the page, the bar shows for any selection outside an input.
+When **Chat messages only** is selected and that attribute is not on the page (for example on Settings or Capabilities pages), the bar stays hidden; choose **Any text outside an input** in Settings if you want it outside chats.
 
-Two safety details:
+Safety details:
 
 - **Quotes stay inert.** Hermes turns `@file:` and other `@kind:` text into live context references. A reply can contain such text, also by prompt injection. Action Bar puts a zero-width space after the `@` of each such reference in a quote, also `@diff` and `@staged`, so a quote can never attach a file.
-- **Model output stays text.** The card renders Markdown with `createElement` and text nodes only. It never parses HTML.
+- **Model output stays text.** The card renders Markdown with `createElement` and text nodes only. It never parses HTML, validates external `http(s)` links against local/private/malformed targets, and shows the destination host when link text omits it.
 
 ## Privacy
 
