@@ -119,6 +119,24 @@ Escape closes the card.
 
 ![An answer card with an explanation from the model of the open chat](docs/media/answer-card.jpg)
 
+### React
+
+1. Select text in a reply.
+2. Click **React**, or press **Cmd+Option+M** (Ctrl+Alt+M on Windows and Linux).
+3. Click a face.
+
+The emoji goes out as a message: the emoji first, then the passage as a blockquote.
+The passage is cut to 60 characters with an ellipsis, so a reaction stays one small reply instead of a page of quoted text.
+The emoji leads because the first line is the one that stays on screen when the UI is zoomed in.
+
+With nothing selected the grid opens in the middle of the window, and a click sends the emoji alone.
+That is the quick way to react without typing one.
+
+A reaction asks no model.
+If the composer already holds a draft, the emoji and the quote join the draft and nothing is sent.
+
+The set is short on purpose: fifteen emoji that carry a tone, not the whole emoji keyboard.
+
 ### Your own actions
 
 Open **Settings > Plugins > Action Bar**.
@@ -147,6 +165,7 @@ The same page sets where the bar appears: in chat messages only (the default), o
 | Reply to selection | Cmd+Option+R |
 | Ask about selection | Cmd+Option+A |
 | Explain selection | Cmd+Option+E |
+| React | Cmd+Option+M |
 
 You can change them in the shortcuts panel.
 The commands are also in the command palette.
@@ -185,7 +204,7 @@ Two safety details:
 ## Privacy
 
 - An answer card sends the highlighted text, the text around it (at most 4,000 characters) and the card's earlier turns to your configured model provider. It uses the model of the open chat, or your auxiliary model.
-- Reply, Copy and an action for the agent send nothing to a model. A reply goes to the agent when you send it.
+- A reaction asks no model: it sends a message, the same as typing one. Reply, Copy and an action for the agent send nothing to a model. A reply goes to the agent when you send it.
 - Pending replies stay in memory until you send or remove them. They are not written to disk.
 - Your actions and the scope setting are saved in the plugin's own storage.
 - There is no telemetry and no other network call.

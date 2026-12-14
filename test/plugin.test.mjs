@@ -26,7 +26,7 @@ test('a selection in a chat shows the bar with the default actions', async () =>
   await page.highlight(page.byId('p1'))
 
   assert.equal(page.barVisible(), true)
-  assert.deepEqual(page.barLabels(), ['Reply', 'Ask', 'Explain', 'Summarize', 'Fact-check', 'Copy'])
+  assert.deepEqual(page.barLabels(), ['Reply', 'Ask', 'Explain', 'Summarize', 'Fact-check', 'React', 'Copy'])
   assert.equal(page.bar().textContent, 'ReplyAskExplainSummarizeFact-check', 'no stray text in the bar')
 })
 
@@ -728,10 +728,10 @@ test('saved actions replace the defaults, and extra ones sit behind the arrow', 
 
   page = setup(CHAT, { storage: { actions } })
   await page.highlight(page.byId('p1'))
-  assert.deepEqual(page.barLabels(), ['Reply', 'Ask', 'One', 'Two', 'Three', 'More actions', 'Copy'])
+  assert.deepEqual(page.barLabels(), ['Reply', 'Ask', 'One', 'Two', 'Three', 'More actions', 'React', 'Copy'])
 
   await page.click(page.button(page.bar(), 'More actions'))
-  assert.deepEqual(page.barLabels(), ['Back', 'Four', 'Five', 'Copy'])
+  assert.deepEqual(page.barLabels(), ['Back', 'Four', 'Five', 'React', 'Copy'])
 
   await page.click(page.button(page.bar(), 'Five'))
   assert.ok(fake.calls.request[0].params.input.includes('<question>\nDo Five.\n</question>'))
@@ -958,10 +958,11 @@ test('the plugin registers its slots, keybinds and palette commands', () => {
     [
       ['hermes-action-bar.reply', 'mod+alt+r'],
       ['hermes-action-bar.ask', 'mod+alt+a'],
+      ['hermes-action-bar.react', 'mod+alt+m'],
       ['hermes-action-bar.explain', 'mod+alt+e']
     ]
   )
-  assert.equal(page.area('palette').length, 3)
+  assert.equal(page.area('palette').length, 4)
   assert.equal(page.settingsPage().title, 'Action Bar')
 })
 

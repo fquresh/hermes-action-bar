@@ -896,8 +896,47 @@ const ICONS = {
   send: [['path', { d: 'M8 13V3.5M3.5 8 8 3.5 12.5 8' }]],
   chat: [['path', { d: 'M2.5 3h11v8H8l-3 2.5V11H2.5z' }]],
   up: [['path', { d: 'M8 12.5v-9M4 7.5l4-4 4 4' }]],
-  plus: [['path', { d: 'M8 3.5v9M3.5 8h9' }]]
+  plus: [['path', { d: 'M8 3.5v9M3.5 8h9' }]],
+  react: [
+    ['circle', { cx: 8, cy: 8, r: 5.5 }],
+    ['path', { d: 'M6.1 6.6v.01M9.9 6.6v.01M5.9 9.4a2.7 2.7 0 0 0 4.2 0' }]
+  ]
 }
+
+// ---------------------------------------------------------------------------
+// Reactions. A short, curated set: the whole emoji keyboard is not a decision,
+// it is a menu. Each one is sent as its own character, so the message stays
+// text: copyable, quotable, and readable by the agent.
+// ---------------------------------------------------------------------------
+
+const REACTIONS = [
+  { char: '\u2764\ufe0f', label: 'Love' },
+  { char: '\ud83e\udd70', label: 'Adore' },
+  { char: '\ud83d\ude02', label: 'Laughing' },
+  { char: '\ud83e\udd23', label: 'Rolling' },
+  { char: '\ud83d\udd25', label: 'Fire' },
+  { char: '\ud83d\udc80', label: 'Dead' },
+  { char: '\ud83e\udd14', label: 'Thinking' },
+  { char: '\ud83e\udd29', label: 'Starry' },
+  { char: '\ud83c\udf89', label: 'Celebrate' },
+  { char: '\ud83e\udd7a', label: 'Please' },
+  { char: '\ud83d\ude0f', label: 'Smirk' },
+  { char: '\ud83e\udee0', label: 'Melting' },
+  { char: '\u2728', label: 'Sparkles' },
+  { char: '\ud83d\udcaf', label: 'Hundred' },
+  { char: '\ud83e\udd1d', label: 'Deal' }
+]
+
+const REACTION_STR = {
+  label: 'React',
+  menu: 'Send a reaction',
+  added: 'Reaction added to your draft',
+  failed: 'Could not send the reaction'
+}
+
+// A reaction is a one-line reply. A long passage is cut to this many characters
+// so the quote never buries the emoji under a fold of quoted text.
+const REACTION_QUOTE_MAX = 60
 
 const SVG_PROPS = {
   width: 14,
@@ -1020,6 +1059,9 @@ const STYLE = `
 .hab-tools{display:flex;flex-wrap:wrap;gap:8px}
 .hab-choice{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer}
 ::highlight(${HIGHLIGHT_NAME}){background-color:color-mix(in srgb,var(--ui-accent) 30%,transparent)}
+.hab-react{position:fixed;z-index:2147483001;display:none;grid-template-columns:repeat(5,34px);gap:2px;padding:6px;border-radius:14px;border:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-elevated);box-shadow:0 12px 34px rgb(0 0 0 / .34);animation:hab-in .12s ease-out}
+.hab-react button{all:unset;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;cursor:pointer;font-size:19px;line-height:1;color:var(--ui-text-primary);transition:background .1s ease,transform .1s ease}
+.hab-react button:hover,.hab-react button:focus-visible{background:var(--ui-control-hover-background);transform:translateY(-1px)}
 @keyframes hab-in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 @keyframes hab-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.hab-bar,.hab-card,.hab-dots i{animation:none}}
@@ -1355,6 +1397,19 @@ function createUi(ctx, doc, view) {
 
   doc.body.append(bar)
 
+  const reactPop = el(doc, 'div', {
+    class: 'hab-react',
+    role: 'group',
+    'aria-label': REACTION_STR.menu,
+    [UI_ATTR]: 'react'
+  })
+
+  reactPop.style.display = 'none'
+  doc.body.append(reactPop)
+
+  // The button that opened the grid, so Escape can put focus back on it.
+  let reactTrigger = null
+
   const inUi = target => Boolean(elementOf(target)?.closest?.(`[${UI_ATTR}]`))
 
   // -- highlight ------------------------------------------------------------
@@ -1412,6 +1467,10 @@ function createUi(ctx, doc, view) {
   const separator = () => el(doc, 'span', { class: 'hab-sep', 'aria-hidden': 'true' })
 
   const buildBar = () => {
+    // The grid belongs to the bar it was opened from: a rebuild closes it
+    // rather than leaving it floating over new text.
+    closeReact()
+
     const actions = $actions.get()
     const shown = actions.slice(0, BAR_ACTIONS)
     const rest = actions.slice(BAR_ACTIONS)
@@ -1429,6 +1488,7 @@ function createUi(ctx, doc, view) {
         separator(),
         ...rest.map(actionButton),
         separator(),
+        barButton('react', REACTION_STR.label, openReactions, { iconOnly: true }),
         copy
       )
 
@@ -1445,6 +1505,7 @@ function createUi(ctx, doc, view) {
         ...shown.map(actionButton),
         rest.length ? barButton('next', STR.more, turnPage(1), { iconOnly: true }) : null,
         separator(),
+        barButton('react', REACTION_STR.label, openReactions, { iconOnly: true }),
         copy
       ].filter(Boolean)
     )
@@ -1472,6 +1533,11 @@ function createUi(ctx, doc, view) {
   }
 
   const hideBar = () => {
+    // The grid closes first: it can be open with no capture at all (palette or
+    // mod+alt+m with nothing selected), and this is where every dismissal
+    // arrives — outside click, Escape, scroll, resize.
+    reactPop.style.display = 'none'
+
     if (!capture) {
       return
     }
@@ -1542,6 +1608,134 @@ function createUi(ctx, doc, view) {
       return true
     } catch {
       return false
+    }
+  }
+
+  // -- reactions ------------------------------------------------------------
+
+  const closeReact = () => {
+    reactPop.style.display = 'none'
+  }
+
+  const buildReact = () => {
+    const tiles = REACTIONS.map(item => {
+      const tile = el(doc, 'button', {
+        type: 'button',
+        text: item.char,
+        title: item.label,
+        'aria-label': item.label,
+        [UI_ATTR]: 'react'
+      })
+
+      // A mouse-down here would collapse the selection the bar is about.
+      tile.addEventListener('mousedown', event => event.preventDefault())
+      tile.addEventListener('click', event => {
+        event.stopPropagation()
+        sendReaction(item.char)
+      })
+
+      return tile
+    })
+
+    reactPop.replaceChildren(...tiles)
+
+    if (!reactPop.dataset.keys) {
+      reactPop.dataset.keys = 'on'
+
+      // Plain buttons, so Tab works as it should; these keys just make it quick.
+      reactPop.addEventListener('keydown', event => {
+        const order = [...reactPop.querySelectorAll('button')]
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -5, ArrowDown: 5 }[event.key]
+        const at = order.indexOf(doc.activeElement)
+
+        if (step === undefined || at < 0) {
+          return
+        }
+
+        event.preventDefault()
+        order[(at + step + order.length) % order.length].focus?.()
+      })
+    }
+  }
+
+  const placeReact = () => {
+    reactPop.style.display = 'grid'
+
+    const width = reactPop.offsetWidth || 200
+    const height = reactPop.offsetHeight || 90
+    const barBox = bar.getBoundingClientRect()
+    // A palette command opens with no bar on screen: centre the grid instead.
+    const centred = !barBox.width && !barBox.height
+    const left = clamp(
+      centred ? (view.innerWidth - width) / 2 : barBox.left,
+      EDGE,
+      view.innerWidth - width - EDGE
+    )
+    const top = centred ? (view.innerHeight - height) / 2 : barBox.bottom + 6
+
+    reactPop.style.left = `${left}px`
+    reactPop.style.top = `${clamp(top, EDGE, view.innerHeight - height - EDGE)}px`
+  }
+
+  const openReactions = trigger => {
+    reactTrigger = trigger ?? null
+
+    if (reactPop.style.display === 'grid') {
+      closeReact()
+
+      return
+    }
+
+    if (!reactPop.childElementCount) {
+      buildReact()
+    }
+
+    placeReact()
+  }
+
+  async function sendReaction(char) {
+    // take() is the bar's capture, else the live selection, so a command run
+    // after the bar was dismissed still quotes what is highlighted. Read it
+    // before hideBar(), which clears the capture. A long passage is flattened
+    // to one line and cut short, so the emoji never sits under quoted text.
+    const found = take()
+    const quote = clip(clean(found?.text ?? '').replace(/\s+/g, ' ').trim(), REACTION_QUOTE_MAX)
+
+    closeReact()
+    hideBar()
+
+    // The emoji leads, the quote follows: the first line is the one that stays
+    // on screen at a large UI zoom. With nothing selected it is just the emoji.
+    const block = quote ? `${char}\n\n${quoteBlock(quote)}` : char
+
+    let sent = false
+
+    try {
+      const draft = String((await host.composer.getDraft(null)) ?? '')
+
+      if (isSlashCommand(draft)) {
+        // A command must never be rewritten into a reaction.
+        host.notify?.({ kind: 'warning', message: STR.slashBlocked })
+
+        return
+      }
+
+      if (draft) {
+        // Never eat a draft: the reaction joins it and stays unsent.
+        await host.composer.setDraft(null, `${draft}\n\n${block}`)
+        host.composer.focus?.(null)
+        host.notify?.({ kind: 'info', message: REACTION_STR.added })
+
+        return
+      }
+
+      sent = Boolean(await host.composer.submit(null, block))
+    } catch {
+      sent = false
+    }
+
+    if (!sent) {
+      host.notify?.({ kind: 'error', message: REACTION_STR.failed })
     }
   }
 
@@ -1671,6 +1865,7 @@ function createUi(ctx, doc, view) {
     // The card now owns this selection: the bar goes, the highlight stays.
     capture = null
     bar.style.display = 'none'
+    reactPop.style.display = 'none'
     syncHighlight()
 
     return root
@@ -2009,7 +2204,22 @@ function createUi(ctx, doc, view) {
     doc,
     'keydown',
     event => {
-      if (event.key !== 'Escape' || (!capture && !card)) {
+      if (event.key !== 'Escape') {
+        return
+      }
+
+      // The grid is the top layer: one Escape closes it and goes no further.
+      if (reactPop.style.display === 'grid') {
+        // Escape closes this plugin's UI only. It must not also stop the agent.
+        event.preventDefault()
+        event.stopPropagation()
+        closeReact()
+        reactTrigger?.focus?.()
+
+        return
+      }
+
+      if (!capture && !card) {
         return
       }
 
@@ -2061,6 +2271,7 @@ function createUi(ctx, doc, view) {
     openReply,
     openAsk,
     openAnswer,
+    openReactions,
     dispose() {
       disposed = true
       unsubscribe()
@@ -2073,6 +2284,7 @@ function createUi(ctx, doc, view) {
       closeCard()
       syncHighlight()
       bar.remove()
+      reactPop.remove()
       style.remove()
     }
   }
@@ -2124,6 +2336,7 @@ export default {
     const commands = [
       { id: 'reply', label: 'Action Bar: Reply to selection', keys: ['mod+alt+r'], run: ui.openReply },
       { id: 'ask', label: 'Action Bar: Ask about selection', keys: ['mod+alt+a'], run: ui.openAsk },
+      { id: 'react', label: 'Action Bar: React', keys: ['mod+alt+m'], run: ui.openReactions },
       {
         id: 'explain',
         label: 'Action Bar: Explain selection',
